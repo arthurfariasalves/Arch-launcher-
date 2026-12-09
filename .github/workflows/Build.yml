@@ -5,7 +5,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -q *.zip
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -14,9 +13,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.5
-      - run: gradle assembleDebug
-        working-directory: ARCH_Launcher
+      - name: Build
+        run: |
+          mkdir -p _src
+          find . -maxdepth 1 -name '*.zip' -exec unzip -q -o {} -d _src \;
+          find _src -name '*.zip' -exec unzip -q -o {} -d _src \;
+          S=$(find _src -name settings.gradle | head -n 1)
+          [ -z "$S" ] && S=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+          if [ -z "$S" ]; then echo "settings.gradle nao encontrado:"; find . -not -path './.git/*' | head -80; exit 1; fi
+          D=$(dirname "$S")
+          echo "Projeto em: $D"
+          cd "$D"
+          gradle assembleDebug
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/out/ARCH.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: ARCH-Launcher-apk
-          path: ARCH_Launcher/app/build/outputs/apk/debug/app-debug.apk
+          path: out/ARCH.apk
